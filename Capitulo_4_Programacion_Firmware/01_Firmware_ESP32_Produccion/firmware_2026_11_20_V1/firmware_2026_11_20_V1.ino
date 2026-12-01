@@ -32,6 +32,7 @@
 #include <DNSServer.h>
 #include <Preferences.h>
 #include <Update.h>
+#include <Wire.h>
 #include "config.h"
 #include "caudalimetro.h"
 #include "registro_ensayos.h"
@@ -41,6 +42,55 @@
 
 DNSServer dnsServer;
 constexpr uint16_t DNS_PORT = 53;
+
+// ------------------------------------------------------------------------------
+// DRIVER NATIVO I2C PARA ADS1115 (0x48) — LECTURA DE SONDA TDS EN CANAL A3
+// ------------------------------------------------------------------------------
+float tds_ppm      = 0.0f;
+float tds_volt_V   = 0.0f;
+bool  ads1115_activo = false;
+
+namespace ADS1115_TDS {
+  constexpr uint8_t ADDR = 0x48;
+
+  bool iniciar() {
+    Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
+    Wire.setClock(100000);
+    Wire.beginTransmission(ADDR);
+    return (Wire.endTransmission() == 0);
+  }
+
+  // Disparo único en canal A3 (MUX=111), GAIN_ONE (±4.096V -> 0.125 mV/cuenta), 128 SPS
+  bool leerCanalA3(float tempC, float& outVolt, float& outPpm) {
+    uint16_t cfg = 0x8000  // OS: iniciar conversión única
+                 | 0x7000  // MUX: AIN3 vs GND (Canal A3 = Sonda TDS)
+                 | 0x0200  // PGA: ±4.096 V (GAIN_ONE)
+                 | 0x0100  // MODE: single-shot
+                 | 0x0080  // DR: 128 SPS
+                 | 0x0003; // COMP_QUE: deshabilitado
+    Wire.beginTransmission(ADDR);
+    Wire.write(0x01);
+    Wire.write((uint8_t)(cfg >> 8));
+    Wire.write((uint8_t)(cfg & 0xFF));
+    if (Wire.endTransmission() != 0) return false;
+
+    delay(10); // Conversión 128 SPS (~7.8 ms)
+
+    Wire.beginTransmission(ADDR);
+    Wire.write(0x00);
+    if (Wire.endTransmission() != 0) return false;
+    if (Wire.requestFrom(ADDR, (uint8_t)2) != 2) return false;
+
+    int16_t raw = (int16_t)((Wire.read() << 8) | Wire.read());
+    float v = fmaxf(0.0f, (float)raw * 0.000125f);
+    float comp = 1.0f + 0.02f * (tempC - 25.0f);
+    float v25 = (comp > 0.1f) ? (v / comp) : v;
+    float ppm = (133.42f * v25 * v25 * v25 - 255.86f * v25 * v25 + 857.39f * v25) * 0.5f;
+    outVolt = v;
+    outPpm  = fmaxf(0.0f, ppm);
+    return true;
+  }
+}
 
 // ------------------------------------------------------------------------------
 // DRIVER NATIVO 1-WIRE NO BLOQUEANTE PARA SONDA DS18B20 EN GPIO 4 (D4)
@@ -548,6 +598,7 @@ void handleStatus() {
     "\"q_alim_ref\":%.1f,\"merma_alim\":%.1f,\"q_perm_ref\":%.1f,\"merma_perm\":%.1f,\"j_j0\":%.1f,"
     "\"perm_manual\":%s,\"q_perm_man\":%.1f,"
     "\"p1\":%.3f,\"p2\":%.3f,\"p3\":%.3f,\"tmp\":%.3f,\"temp\":%.1f,"
+    "\"tds\":%.1f,\"tds_v\":%.3f,\"ads1115\":%s,"
     "\"ds18b20\":%s,\"temp_auto\":%s,"
     "\"j20\":%.2f,\"tcf\":%.3f,\"r_tot\":%.3e,\"r_torta\":%.3e,\"darcy_ok\":%s,"
     "\"flan_alim\":%lu,\"val_alim\":%lu,\"gl_alim\":%lu,"
@@ -578,6 +629,7 @@ void handleStatus() {
     qAlimRef_mLmin, mermaAlim_pct, qPermRef_mLmin, mermaPerm_pct, jSobreJ0_pct,
     usarPermManual ? "true" : "false", qPermManual_mLmin,
     p1_manometro_bar, p2_manometro_bar, p3_manometro_bar, tmp_efectiva_bar, temp_agua_C,
+    tds_ppm, tds_volt_V, ads1115_activo ? "true" : "false",
     ds18b20_activo ? "true" : "false", modoTempAuto ? "true" : "false",
     resultadoDarcy.valido ? resultadoDarcy.J20_LMH : jLMH_actual,
     resultadoDarcy.valido ? resultadoDarcy.TCF : 1.0f,
@@ -1202,6 +1254,16 @@ void setup() {
                   PIN_SENSOR_TEMP_DS18B20, temp_agua_C);
   }
 
+  // Inicializar ADS1115 (0x48) en I2C para lectura de Sonda TDS (Canal A3)
+  ads1115_activo = ADS1115_TDS::iniciar();
+  if (ads1115_activo) {
+    Serial.printf("[ADS1115] Modulo I2C 0x48 detectado (SDA=%u, SCL=%u). Sonda TDS activa en A3.\n",
+                  PIN_I2C_SDA, PIN_I2C_SCL);
+  } else {
+    Serial.printf("[ADS1115] Sin respuesta en 0x48 (SDA=%u, SCL=%u). TDS en 0 ppm.\n",
+                  PIN_I2C_SDA, PIN_I2C_SCL);
+  }
+
   const bool inicioAlim = sensorAlimentacion.begin();
   const bool inicioPerm = sensorPermeado.begin();
   if (!inicioAlim || !inicioPerm) {
@@ -1493,9 +1555,23 @@ void loop() {
       Serial.println(F("[SEGURIDAD] Parada preventiva automática activada por límites de proceso (Q, Temp o TMP)."));
     }
 
-    Serial.printf("[TELEMETRIA] RPM:%4.1f | Q_Alim:%5.1f mL/min | Q_Perm:%5.1f mL/min | T:%4.1f C | TMP:%.2f bar | J20:%4.2f LMH | R_torta:%.2e m^-1\n",
+    // Lectura periódica de Sonda TDS en ADS1115 Canal A3 (con compensación térmica a 25 C)
+    if (!ads1115_activo) {
+      ads1115_activo = ADS1115_TDS::iniciar();
+    }
+    if (ads1115_activo) {
+      float vTds = 0.0f, ppmTds = 0.0f;
+      if (ADS1115_TDS::leerCanalA3(temp_agua_C, vTds, ppmTds)) {
+        tds_volt_V = vTds;
+        tds_ppm    = (tds_ppm < 0.1f) ? ppmTds : (0.7f * tds_ppm + 0.3f * ppmTds);
+      } else {
+        ads1115_activo = false;
+      }
+    }
+
+    Serial.printf("[TELEMETRIA] RPM:%4.1f | Q_Alim:%5.1f mL/min | Q_Perm:%5.1f mL/min | T:%4.1f C | TDS:%5.1f ppm | TMP:%.2f bar | J20:%4.2f LMH | R_torta:%.2e m^-1\n",
                   bomba.rpmActual(), qAlimEfectivo_mLmin,
-                  qPermEfectivo_mLmin, temp_agua_C, tmp_efectiva_bar,
+                  qPermEfectivo_mLmin, temp_agua_C, tds_ppm, tmp_efectiva_bar,
                   resultadoDarcy.valido ? resultadoDarcy.J20_LMH : jLMH_actual,
                   resultadoDarcy.valido ? resultadoDarcy.R_adicional : 0.0f);
   }

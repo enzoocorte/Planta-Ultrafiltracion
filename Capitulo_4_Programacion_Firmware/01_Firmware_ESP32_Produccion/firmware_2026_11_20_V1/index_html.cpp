@@ -174,7 +174,9 @@ const char INDEX_HTML[] PROGMEM = R"html(<!DOCTYPE html>
     /* TELEMETRIA BAR (3 COLS) */
     .tele-bar {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-around;
+      gap: 4px;
       background: #090e1a;
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -487,6 +489,10 @@ const char INDEX_HTML[] PROGMEM = R"html(<!DOCTYPE html>
       <div class="tele-item">
         <span>💧 RETENTADO</span>
         <b id="op_qret" style="color:#f59e0b">0.0 mL/m</b>
+      </div>
+      <div class="tele-item">
+        <span>🧪 SÓLIDOS (TDS)</span>
+        <b id="op_tds" style="color:#a78bfa">-- ppm</b>
       </div>
     </div>
 
@@ -1210,6 +1216,9 @@ const char INDEX_HTML[] PROGMEM = R"html(<!DOCTYPE html>
         $('op_temp').innerText = d.temp.toFixed(1) + ' °C';
         $('op_tmp').innerText = d.tmp.toFixed(2) + ' bar';
         $('op_qret').innerText = d.q_ret.toFixed(1) + ' mL/m';
+        if ($('op_tds')) {
+          $('op_tds').innerText = (d.ads1115 === false) ? 'Sin ADS1115' : ((d.tds || 0).toFixed(0) + ' ppm');
+        }
 
         // Formato cronómetro
         const sTot = d.t_ensayo_s;

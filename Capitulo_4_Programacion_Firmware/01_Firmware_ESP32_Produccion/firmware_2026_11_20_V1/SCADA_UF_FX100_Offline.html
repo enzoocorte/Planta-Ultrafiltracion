@@ -153,7 +153,9 @@
     /* TELEMETRIA BAR (3 COLS) */
     .tele-bar {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-around;
+      gap: 4px;
       background: #090e1a;
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -466,6 +468,10 @@
       <div class="tele-item">
         <span>💧 RETENTADO</span>
         <b id="op_qret" style="color:#f59e0b">0.0 mL/m</b>
+      </div>
+      <div class="tele-item">
+        <span>🧪 SÓLIDOS (TDS)</span>
+        <b id="op_tds" style="color:#a78bfa">-- ppm</b>
       </div>
     </div>
 
@@ -809,7 +815,7 @@
     lim_q_excedido: false, lim_temp_excedido: false, lim_tmp_excedido: false,
     rpm: 0, obj_rpm: 50, q_alim: 0, f_alim: 0, vol_alim: 0,
     q_perm: 0, recov: 0, vol_perm: 0, q_ret: 0,
-    temp: 20.0, tmp: 0.25, t_ensayo_s: 0,
+    temp: 20.0, tmp: 0.25, t_ensayo_s: 0, tds: 168.0, ads1115: true,
     k_alim: 205.98, k_perm: 205.98, ml_rev: 13.5496,
     mant_modo: 0, mant_txt: 'Inactivo (Modo Offline)', mant_t_rest: 0,
     hrs_mang: 12.4, max_hrs_mang: 150, guardian_sb: true
@@ -1249,6 +1255,9 @@
         $('op_temp').innerText = d.temp.toFixed(1) + ' °C';
         $('op_tmp').innerText = d.tmp.toFixed(2) + ' bar';
         $('op_qret').innerText = d.q_ret.toFixed(1) + ' mL/m';
+        if ($('op_tds')) {
+          $('op_tds').innerText = (d.ads1115 === false) ? 'Sin ADS1115' : ((d.tds || 0).toFixed(0) + ' ppm');
+        }
 
         // Formato cronómetro
         const sTot = d.t_ensayo_s;
