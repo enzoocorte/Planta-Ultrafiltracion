@@ -29,7 +29,6 @@
 #include "esp_system.h"
 #include <WebServer.h>
 #include <ESPmDNS.h>
-#include <DNSServer.h>
 #include <Preferences.h>
 #include <Update.h>
 #include <Wire.h>
@@ -39,9 +38,6 @@
 #include "Bomba.h"
 #include "darcy.h"
 #include "index_html.h"
-
-DNSServer dnsServer;
-constexpr uint16_t DNS_PORT = 53;
 
 // ------------------------------------------------------------------------------
 // DRIVER NATIVO I2C PARA ADS1115 (0x48) — LECTURA DE SONDA TDS EN CANAL A3
@@ -1303,8 +1299,6 @@ void setup() {
     Serial.println("[mDNS] Servidor publicado en: http://bomba.local");
   }
 
-  dnsServer.start(DNS_PORT, "*", local_IP);
-
   server.on("/", HTTP_GET, handleRoot);
   server.on("/status", HTTP_GET, handleStatus);
   server.on("/cmd", HTTP_GET, handleCmd);
@@ -1367,11 +1361,12 @@ void setup() {
     }
   });
 
-  server.on("/generate_204", HTTP_GET, handleCaptivePortal);
-  server.on("/gen_204", HTTP_GET, handleCaptivePortal);
-  server.on("/ncsi.txt", HTTP_GET, handleCaptivePortal);
-  server.on("/connecttest.txt", HTTP_GET, handleCaptivePortal);
-  server.on("/hotspot-detect.html", HTTP_GET, handleCaptivePortal);
+  // Respuestas estándar NCSI/Connectivity para evitar que Windows abra "Realizar acciones" o desconecte el Wi-Fi
+  server.on("/generate_204", HTTP_GET, []() { server.send(204, "text/plain", ""); });
+  server.on("/gen_204", HTTP_GET, []() { server.send(204, "text/plain", ""); });
+  server.on("/ncsi.txt", HTTP_GET, []() { server.send(200, "text/plain", "Microsoft NCSI"); });
+  server.on("/connecttest.txt", HTTP_GET, []() { server.send(200, "text/plain", "Microsoft Connect Test"); });
+  server.on("/hotspot-detect.html", HTTP_GET, []() { server.send(200, "text/html", "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>"); });
   server.onNotFound(handleCaptivePortal);
 
   server.begin();
@@ -1387,7 +1382,6 @@ void setup() {
 // BUCLE PRINCIPAL (LOOP NO BLOQUEANTE)
 // ------------------------------------------------------------------------------
 void loop() {
-  dnsServer.processNextRequest();
   server.handleClient();
 
   uint32_t tAhora = millis();
