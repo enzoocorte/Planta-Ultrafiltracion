@@ -231,6 +231,7 @@ struct RegistroCalibracion {
   float    tcf;
   float    r_total;
   float    r_torta;
+  float    tds_ppm;
 };
 
 struct EnsayoInfo {
@@ -466,6 +467,7 @@ void guardarMuestraDatalogger() {
   reg.tcf            = resultadoDarcy.valido ? resultadoDarcy.TCF : 1.0f;
   reg.r_total        = resultadoDarcy.valido ? resultadoDarcy.R_total : 0.0f;
   reg.r_torta        = resultadoDarcy.valido ? resultadoDarcy.R_adicional : 0.0f;
+  reg.tds_ppm        = tds_ppm;
 
   bufferLog[bufferHead] = reg;
   bufferHead = (bufferHead + 1) % MAX_REGISTROS;
@@ -1085,13 +1087,11 @@ void handleExportCSV() {
   server.sendHeader("Connection", "close");
   server.send(200, "text/csv; charset=UTF-8", "");
 
-  server.sendContent("\xEF\xBB\xBFsep=;\n"
-                     "PLANTA DE ULTRAFILTRACION FX100 - MONITOREO EN TIEMPO REAL DE MERMA DE CAUDAL Y TORTA (UNSa 2026)\n"
-                     "Ensayo_ID;Tiempo_s;Tiempo_MinSec;RPM_Bomba;Estable_1_0;Q_Bomba_Teorico_mLmin;"
+  server.sendContent("\xEF\xBB\xBFEnsayo_ID;Tiempo_s;Tiempo_MinSec;RPM_Bomba;Estable_1_0;Q_Bomba_Teorico_mLmin;"
                      "Frec_Alim_Hz;Q_Alim_mLmin;Q_Alim_Inicial_mLmin;Merma_Alim_Torta_Pct;Vol_Alim_L;"
                      "Modo_Perm;Frec_Perm_Hz;Q_Perm_mLmin;Q_Perm_Inicial_mLmin;Merma_Perm_Torta_Pct;Flujo_Relativo_J_J0_Pct;Vol_Perm_L;"
-                     "Q_Retentado_mLmin;Recuperacion_Y_Pct;Desviacion_Bomba_Pct;K_Alim;K_Perm;J_LMH;"
-                     "P1_Alim_bar;P2_Ret_bar;TMP_bar;Temp_C;J20_LMH;TCF;R_Total_m1;R_Torta_m1\n");
+                     "Q_Retentado_mLmin;Recuperacion_Y_Pct;Desviacion_Bomba_Pct;K_Alim;K_Perm;Flux_J_LMH;"
+                     "P1_Alim_bar;P2_Ret_bar;TMP_bar;Temp_C;Flux_Normalizado_J20_LMH;TCF;Resistencia_Total_m1;R_Torta_m1;TDS_ppm\n");
 
   uint16_t filtroId = 0;
   if (targetEnsayo == "actual") {
@@ -1125,14 +1125,14 @@ void handleExportCSV() {
       "%.2f;%.1f;%.1f;%.2f;%.4f;"
       "%s;%.2f;%.1f;%.1f;%.2f;%.2f;%.4f;"
       "%.1f;%.2f;%.2f;%.2f;%.2f;%.2f;"
-      "%.3f;%.3f;%.3f;%.1f;%.2f;%.3f;%.4e;%.4e\n",
+      "%.3f;%.3f;%.3f;%.1f;%.2f;%.3f;%.4e;%.4e;%.1f\n",
       (unsigned)r.id_ensayo, (unsigned long)r.t_relativo_s, (unsigned long)mins, (unsigned long)secs,
       r.rpm, r.en_regimen ? 1 : 0, r.q_bomba,
       r.f_alim, r.q_alim, r.q_alim_ref, r.merma_alim_pct, r.vol_alim,
       r.perm_manual ? "PROBETA_MANUAL" : "SENSOR_TIEMPO_REAL",
       r.f_perm, r.q_perm, r.q_perm_ref, r.merma_perm_pct, r.j_sobre_j0_pct, r.vol_perm,
       r.q_ret, r.recov, r.delta, r.k_alim, r.k_perm, r.j_lmh,
-      r.p1_bar, r.p2_bar, r.tmp_bar, r.temp_c, r.j20_lmh, r.tcf, r.r_total, r.r_torta
+      r.p1_bar, r.p2_bar, r.tmp_bar, r.temp_c, r.j20_lmh, r.tcf, r.r_total, r.r_torta, r.tds_ppm
     );
 
     if (len > 0) {
