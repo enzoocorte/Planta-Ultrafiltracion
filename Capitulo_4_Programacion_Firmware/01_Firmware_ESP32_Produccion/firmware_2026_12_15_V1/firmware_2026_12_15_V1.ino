@@ -53,6 +53,7 @@ namespace ADS1115_TDS {
   bool iniciar() {
     Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
     Wire.setClock(100000);
+    Wire.setTimeOut(50); // Evita bloqueo del loop si hay ruido I2C
     for (uint8_t cand = 0x48; cand <= 0x4B; ++cand) {
       Wire.beginTransmission(cand);
       if (Wire.endTransmission() == 0) {
@@ -1090,7 +1091,7 @@ void handleExportCSV() {
   server.sendHeader("Connection", "close");
   server.send(200, "text/csv; charset=UTF-8", "");
 
-  server.sendContent("\xEF\xBB\xBFEnsayo_ID;Tiempo_s;Tiempo_MinSec;RPM_Bomba;Estable_1_0;Q_Bomba_Teorico_mLmin;"
+  server.sendContent("\xEF\xBB\xBF" "Ensayo_ID;Tiempo_s;Tiempo_MinSec;RPM_Bomba;Estable_1_0;Q_Bomba_Teorico_mLmin;"
                      "Frec_Alim_Hz;Q_Alim_mLmin;Q_Alim_Inicial_mLmin;Merma_Alim_Torta_Pct;Vol_Alim_L;"
                      "Modo_Perm;Frec_Perm_Hz;Q_Perm_mLmin;Q_Perm_Inicial_mLmin;Merma_Perm_Torta_Pct;Flujo_Relativo_J_J0_Pct;Vol_Perm_L;"
                      "Q_Retentado_mLmin;Recuperacion_Y_Pct;Desviacion_Bomba_Pct;K_Alim;K_Perm;Flux_J_LMH;"
