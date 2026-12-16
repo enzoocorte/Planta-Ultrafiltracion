@@ -19,8 +19,8 @@ constexpr uint8_t PIN_ENA                = 23;  // DM860 ENA+ (ENA- a GND: HIGH 
 constexpr uint8_t PIN_LED_BOMBA          = 2;   // LED Azul Onboard (indicador de marcha)
 
 // Caudalímetros de Efecto Hall YF-S401 (Pull-up externo 4.7k a 3.3V en bornera verde)
-constexpr uint8_t PIN_SENSOR_ALIMENTACION = 27;  // Sensor de Alimentación único físico (P27 / D27)
-constexpr uint8_t PIN_SENSOR_PERMEADO     = 14;  // Sensor de Permeado (no conectado / bloqueado por software)
+constexpr uint8_t PIN_SENSOR_ALIMENTACION = 27;  // Sensor de Alimentación (P27 / D27)
+constexpr uint8_t PIN_SENSOR_PERMEADO     = 14;  // Sensor de Retrolavado / Permeado (P14 / D14)
 
 // Sensor de Temperatura Sumergible DS18B20 (Protocolo 1-Wire con Pull-up 4.7k a 3.3V)
 constexpr uint8_t PIN_SENSOR_TEMP_DS18B20 = 4;   // Sonda Temperatura DS18B20 (Borne 8 Inf - D4)
@@ -113,19 +113,19 @@ constexpr ConfigSensor SENSOR_ALIM_CFG = {
   1080.0                   // Q máximo calibrado en probeta (90 RPM = 1080 mL/min)
 };
 
-// Sensor de Permeado (GPIO 27 - Borne 11)
+// Sensor de Retrolavado / Permeado (GPIO 14 - P14)
 constexpr ConfigSensor SENSOR_PERM_CFG = {
-  PIN_SENSOR_PERMEADO,     // Pin 27
+  PIN_SENSOR_PERMEADO,     // Pin 14
   205.98,                  // K homologado al mismo modelo físico YF-S401 (ajustable desde SCADA)
-  3500,                    // Ancho mínimo LOW: 3500 us (inmune a ruidos EMI)
-  3500,                    // Ancho mínimo HIGH: 3500 us
-  3500,                    // Período mínimo admisible: 3500 us (285 Hz)
-  3500000,                 // Timeout de pérdida de señal: 3.5 s (permite medir frecuencias bajas hasta 0.4 Hz)
-  500.0,                   // Q máximo operativo admisible (mL/min)
-  2.0,                     // Umbral mínimo detectable (2.0 mL/min) para seguir la merma de permeado
-  false,                   // Sujeto a asistencia por probeta cuando Q_perm cae bajo el umbral mecánico
+  1200,                    // Ancho mínimo LOW: 1200 us (igual que Alimentación)
+  1200,                    // Ancho mínimo HIGH: 1200 us
+  1200,                    // Período mínimo admisible: 1200 us (833 Hz)
+  2500000,                 // Timeout de pérdida de señal: 2.5 s
+  2000.0,                  // Q máximo operativo admisible (mL/min, soporta retrolavado/retorno completo)
+  2.0,                     // Umbral mínimo detectable (2.0 mL/min)
+  true,                    // Activo para medición continua en P14
   0.0,                     // Q min
-  0.0                      // Q max
+  2000.0                   // Q max
 };
 
 // Constantes globales calibradas (Ensayos 2 y 3 - UNSa 2026 - Versión V6)

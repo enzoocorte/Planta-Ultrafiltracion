@@ -144,7 +144,7 @@ void ARDUINO_ISR_ATTR Caudalimetro::isr() {
   //   cualquier transitorio EMI de alta frecuencia (> 1 kHz).
   // - Permeado (GPIO 27): 3500 us (f_max = 285 Hz). Bloquea rebotes mecánicos y falsos contactos
   //   como el pico espurio de 373 Hz, admitiendo caudales transmembrana de hasta 800 mL/min.
-  const int64_t blanking_us = _esAlimentacion ? 1200LL : 3500LL;
+  const int64_t blanking_us = 1200LL; // 833 Hz máx en ambos canales (P27 Alim y P14 Retrolavado/Perm)
 
   if (!_hayAnterior || dt >= blanking_us) {
     if (_pulsosVentana == 0) {
@@ -270,7 +270,7 @@ Caudalimetro::Muestra Caudalimetro::capturar(bool bombaEmpuja) {
       if (f < 0.25) f = 0.0;
     }
 
-    const double fMaxPermitida = _esAlimentacion ? 600.0 : 250.0;
+    const double fMaxPermitida = 600.0;
     if (f > 0.05 && f <= fMaxPermitida) {
       m.calidad |= PERIODO_DISPONIBLE;
       m.frecuencia_Hz = f;

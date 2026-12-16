@@ -1220,7 +1220,9 @@ const char INDEX_HTML[] PROGMEM = R"html(<!DOCTYPE html>
         $('op_tmp').innerText = d.tmp.toFixed(2) + ' bar';
         $('op_qret').innerText = d.q_ret.toFixed(1) + ' mL/m';
         if ($('op_tds')) {
-          $('op_tds').innerText = (d.ads1115 === false) ? 'Sin ADS1115' : ((d.tds || 0).toFixed(0) + ' ppm');
+          $('op_tds').innerText = (d.ads1115 === false)
+            ? 'Sin ADS1115'
+            : (`${(d.tds || 0).toFixed(0)} ppm / ${(d.ec_us || ((d.tds || 0) * 2)).toFixed(0)} µS/cm`);
         }
 
         // Formato cronómetro

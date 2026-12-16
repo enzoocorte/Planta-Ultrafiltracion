@@ -43,17 +43,24 @@
 // DRIVER NATIVO I2C PARA ADS1115 (0x48) — LECTURA DE SONDA TDS EN CANAL A3
 // ------------------------------------------------------------------------------
 float tds_ppm      = 0.0f;
+float tds_uScm     = 0.0f;
 float tds_volt_V   = 0.0f;
 bool  ads1115_activo = false;
 
 namespace ADS1115_TDS {
-  constexpr uint8_t ADDR = 0x48;
+  uint8_t addr = 0x48;
 
   bool iniciar() {
     Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
     Wire.setClock(100000);
-    Wire.beginTransmission(ADDR);
-    return (Wire.endTransmission() == 0);
+    for (uint8_t cand = 0x48; cand <= 0x4B; ++cand) {
+      Wire.beginTransmission(cand);
+      if (Wire.endTransmission() == 0) {
+        addr = cand;
+        return true;
+      }
+    }
+    return false;
   }
 
   // Disparo único en canal A0 (MUX=100), GAIN_ONE (±4.096V -> 0.125 mV/cuenta), 128 SPS
@@ -64,7 +71,7 @@ namespace ADS1115_TDS {
                  | 0x0100  // MODE: single-shot
                  | 0x0080  // DR: 128 SPS
                  | 0x0003; // COMP_QUE: deshabilitado
-    Wire.beginTransmission(ADDR);
+    Wire.beginTransmission(addr);
     Wire.write(0x01);
     Wire.write((uint8_t)(cfg >> 8));
     Wire.write((uint8_t)(cfg & 0xFF));
@@ -72,10 +79,10 @@ namespace ADS1115_TDS {
 
     delay(10); // Conversión 128 SPS (~7.8 ms)
 
-    Wire.beginTransmission(ADDR);
+    Wire.beginTransmission(addr);
     Wire.write(0x00);
     if (Wire.endTransmission() != 0) return false;
-    if (Wire.requestFrom(ADDR, (uint8_t)2) != 2) return false;
+    if (Wire.requestFrom(addr, (uint8_t)2) != 2) return false;
 
     int16_t raw = (int16_t)((Wire.read() << 8) | Wire.read());
     float v = fmaxf(0.0f, (float)raw * 0.000125f);
@@ -596,7 +603,7 @@ void handleStatus() {
     "\"q_alim_ref\":%.1f,\"merma_alim\":%.1f,\"q_perm_ref\":%.1f,\"merma_perm\":%.1f,\"j_j0\":%.1f,"
     "\"perm_manual\":%s,\"q_perm_man\":%.1f,"
     "\"p1\":%.3f,\"p2\":%.3f,\"p3\":%.3f,\"tmp\":%.3f,\"temp\":%.1f,"
-    "\"tds\":%.1f,\"tds_v\":%.3f,\"ads1115\":%s,"
+    "\"tds\":%.1f,\"ec_us\":%.1f,\"tds_v\":%.3f,\"ads1115\":%s,"
     "\"ds18b20\":%s,\"temp_auto\":%s,"
     "\"j20\":%.2f,\"tcf\":%.3f,\"r_tot\":%.3e,\"r_torta\":%.3e,\"darcy_ok\":%s,"
     "\"flan_alim\":%lu,\"val_alim\":%lu,\"gl_alim\":%lu,"
@@ -627,7 +634,7 @@ void handleStatus() {
     qAlimRef_mLmin, mermaAlim_pct, qPermRef_mLmin, mermaPerm_pct, jSobreJ0_pct,
     usarPermManual ? "true" : "false", qPermManual_mLmin,
     p1_manometro_bar, p2_manometro_bar, p3_manometro_bar, tmp_efectiva_bar, temp_agua_C,
-    tds_ppm, tds_volt_V, ads1115_activo ? "true" : "false",
+    tds_ppm, tds_uScm, tds_volt_V, ads1115_activo ? "true" : "false",
     ds18b20_activo ? "true" : "false", modoTempAuto ? "true" : "false",
     resultadoDarcy.valido ? resultadoDarcy.J20_LMH : jLMH_actual,
     resultadoDarcy.valido ? resultadoDarcy.TCF : 1.0f,
@@ -1087,7 +1094,7 @@ void handleExportCSV() {
                      "Frec_Alim_Hz;Q_Alim_mLmin;Q_Alim_Inicial_mLmin;Merma_Alim_Torta_Pct;Vol_Alim_L;"
                      "Modo_Perm;Frec_Perm_Hz;Q_Perm_mLmin;Q_Perm_Inicial_mLmin;Merma_Perm_Torta_Pct;Flujo_Relativo_J_J0_Pct;Vol_Perm_L;"
                      "Q_Retentado_mLmin;Recuperacion_Y_Pct;Desviacion_Bomba_Pct;K_Alim;K_Perm;Flux_J_LMH;"
-                     "P1_Alim_bar;P2_Ret_bar;TMP_bar;Temp_C;Flux_Normalizado_J20_LMH;TCF;Resistencia_Total_m1;R_Torta_m1;TDS_ppm\n");
+                     "P1_Alim_bar;P2_Ret_bar;TMP_bar;Temp_C;Flux_Normalizado_J20_LMH;TCF;Resistencia_Total_m1;R_Torta_m1;TDS_ppm;Conductividad_uScm\n");
 
   uint16_t filtroId = 0;
   if (targetEnsayo == "actual") {
@@ -1121,14 +1128,14 @@ void handleExportCSV() {
       "%.2f;%.1f;%.1f;%.2f;%.4f;"
       "%s;%.2f;%.1f;%.1f;%.2f;%.2f;%.4f;"
       "%.1f;%.2f;%.2f;%.2f;%.2f;%.2f;"
-      "%.3f;%.3f;%.3f;%.1f;%.2f;%.3f;%.4e;%.4e;%.1f\n",
+      "%.3f;%.3f;%.3f;%.1f;%.2f;%.3f;%.4e;%.4e;%.1f;%.1f\n",
       (unsigned)r.id_ensayo, (unsigned long)r.t_relativo_s, (unsigned long)mins, (unsigned long)secs,
       r.rpm, r.en_regimen ? 1 : 0, r.q_bomba,
       r.f_alim, r.q_alim, r.q_alim_ref, r.merma_alim_pct, r.vol_alim,
       r.perm_manual ? "PROBETA_MANUAL" : "SENSOR_TIEMPO_REAL",
       r.f_perm, r.q_perm, r.q_perm_ref, r.merma_perm_pct, r.j_sobre_j0_pct, r.vol_perm,
       r.q_ret, r.recov, r.delta, r.k_alim, r.k_perm, r.j_lmh,
-      r.p1_bar, r.p2_bar, r.tmp_bar, r.temp_c, r.j20_lmh, r.tcf, r.r_total, r.r_torta, r.tds_ppm
+      r.p1_bar, r.p2_bar, r.tmp_bar, r.temp_c, r.j20_lmh, r.tcf, r.r_total, r.r_torta, r.tds_ppm, r.tds_ppm * 2.0f
     );
 
     if (len > 0) {
@@ -1562,16 +1569,16 @@ void loop() {
       if (ADS1115_TDS::leerCanalA0(temp_agua_C, vTds, ppmTds)) {
         tds_volt_V = vTds;
         tds_ppm    = (tds_ppm < 0.1f) ? ppmTds : (0.7f * tds_ppm + 0.3f * ppmTds);
+        tds_uScm   = tds_ppm * 2.0f;
       } else {
         ads1115_activo = false;
       }
     }
 
-    Serial.printf("[TELEMETRIA] RPM:%4.1f | Q_Alim:%5.1f mL/min | Q_Perm:%5.1f mL/min | T:%4.1f C | TDS:%5.1f ppm | TMP:%.2f bar | J20:%4.2f LMH | R_torta:%.2e m^-1\n",
-                  bomba.rpmActual(), qAlimEfectivo_mLmin,
-                  qPermEfectivo_mLmin, temp_agua_C, tds_ppm, tmp_efectiva_bar,
-                  resultadoDarcy.valido ? resultadoDarcy.J20_LMH : jLMH_actual,
-                  resultadoDarcy.valido ? resultadoDarcy.R_adicional : 0.0f);
+    Serial.printf("[TELEMETRIA] RPM:%4.1f | Q_Alim(P27):%5.1f mL/min (%lu pls) | Q_Ret(P14):%5.1f mL/min (%lu pls) | T:%4.1f C | TDS:%5.1f ppm (%.0f uS/cm, %.3fV) | TMP:%.2f bar\n",
+                  bomba.rpmActual(), qAlimEfectivo_mLmin, (unsigned long)sensorAlimentacion.pulsosValidos(),
+                  qPermEfectivo_mLmin, (unsigned long)sensorPermeado.pulsosValidos(),
+                  temp_agua_C, tds_ppm, tds_uScm, tds_volt_V, tmp_efectiva_bar);
   }
 
   // 3. Muestreo del Datalogger cada 10 segundos (SOLO cuando la bomba gira realmente y hay flujo)
