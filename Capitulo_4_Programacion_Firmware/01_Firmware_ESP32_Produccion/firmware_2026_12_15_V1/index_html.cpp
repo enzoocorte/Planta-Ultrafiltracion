@@ -24,6 +24,9 @@ const char INDEX_HTML[] PROGMEM = R"html(<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
   <title>Planta UF FX100 — SCADA HMI</title>
   <style>
     :root {
@@ -700,7 +703,7 @@ const char INDEX_HTML[] PROGMEM = R"html(<!DOCTYPE html>
       </p>
       <div class="field-row" style="margin-bottom:8px;">
         <label style="font-size:12px;">Archivo binario (.ino.bin)</label>
-        <input type="file" id="ota_file" accept=".bin,.ino" style="flex:1; max-width:240px; font-size:11px; color:var(--text);">
+        <input type="file" id="ota_file" accept=".bin,.ino,application/octet-stream,*/*" style="flex:1; max-width:240px; font-size:11px; color:var(--text);">
       </div>
       <div id="ota_bar_wrap" style="display:none; background:#1e293b; border-radius:6px; height:10px; overflow:hidden; margin-bottom:8px;">
         <div id="ota_bar" style="width:0%; height:100%; background:linear-gradient(90deg, #0284c7, #10b981); transition:width 0.2s;"></div>

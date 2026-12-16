@@ -1279,14 +1279,16 @@ void setup() {
   WiFi.mode(WIFI_AP);
   WiFi.setSleep(false);
   esp_wifi_set_ps(WIFI_PS_NONE); // Fuerza cero reposo de radio en ESP-IDF (evita caídas tras 30 min)
+  esp_wifi_set_bandwidth(WIFI_IF_AP, WIFI_BW_HT20); // Ancho de banda 20MHz: máxima compatibilidad con Apple iOS y Android
+  esp_wifi_set_protocol(WIFI_IF_AP, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N);
   WiFi.setTxPower(WIFI_POWER_15dBm); // Potencia estable de bajo pico de corriente (evita brownout en Step-Down/LDO)
 
   IPAddress local_IP(192, 168, 4, 1);
   IPAddress gateway(192, 168, 4, 1);
   IPAddress subnet(255, 255, 255, 0);
   WiFi.softAPConfig(local_IP, gateway, subnet);
-  // Red Wi-Fi AP abierta (sin contraseña)
-  WiFi.softAP(SSID_AP, nullptr, 1, 0, 4);
+  // Red Wi-Fi AP abierta (canal 6, hasta 8 dispositivos simultáneos: PC, Android y Apple iOS)
+  WiFi.softAP(SSID_AP, nullptr, 6, 0, 8);
   strlcpy(ipStr, WiFi.softAPIP().toString().c_str(), sizeof(ipStr));
 
   Serial.println("[WIFI] Punto de Acceso Estable Creado:");
@@ -1360,12 +1362,15 @@ void setup() {
     }
   });
 
-  // Respuestas estándar NCSI/Connectivity para evitar que Windows abra "Realizar acciones" o desconecte el Wi-Fi
+  // Respuestas estándar multiplataforma (Android, Apple iOS/macOS, Windows) para mantener Wi-Fi estable sin redirecciones
   server.on("/generate_204", HTTP_GET, []() { server.send(204, "text/plain", ""); });
   server.on("/gen_204", HTTP_GET, []() { server.send(204, "text/plain", ""); });
+  server.on("/mobile/status.php", HTTP_GET, []() { server.send(204, "text/plain", ""); });
   server.on("/ncsi.txt", HTTP_GET, []() { server.send(200, "text/plain", "Microsoft NCSI"); });
   server.on("/connecttest.txt", HTTP_GET, []() { server.send(200, "text/plain", "Microsoft Connect Test"); });
+  server.on("/redirect", HTTP_GET, []() { server.send(200, "text/plain", "OK"); });
   server.on("/hotspot-detect.html", HTTP_GET, []() { server.send(200, "text/html", "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>"); });
+  server.on("/library/test/success.html", HTTP_GET, []() { server.send(200, "text/html", "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>"); });
   server.onNotFound(handleCaptivePortal);
 
   server.begin();
@@ -1586,7 +1591,9 @@ void loop() {
       WiFi.mode(WIFI_AP);
       WiFi.setSleep(false);
       esp_wifi_set_ps(WIFI_PS_NONE);
-      WiFi.softAP(SSID_AP, nullptr, 1, 0, 4);
+      esp_wifi_set_bandwidth(WIFI_IF_AP, WIFI_BW_HT20);
+      esp_wifi_set_protocol(WIFI_IF_AP, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N);
+      WiFi.softAP(SSID_AP, nullptr, 6, 0, 8);
     }
   }
 
